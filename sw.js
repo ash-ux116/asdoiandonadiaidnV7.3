@@ -18,7 +18,9 @@ self.addEventListener('fetch',e=>{
     const net=fetch(req.url,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return save(req,r)});
     const saved=()=>cached().then(r=>r||caches.match('./index.html'));
     const slow=new Promise(r=>setTimeout(r,3000)).then(saved).then(r=>r||net);
-    e.respondWith(Promise.race([net.catch(saved),slow]));
+    /* Cloudflare forwards index.html to /, and browsers refuse a forwarded copy, so hand over a plain one */
+    const plain=r=>r&&r.redirected?new Response(r.body,{status:r.status,headers:r.headers}):r;
+    e.respondWith(Promise.race([net.catch(saved),slow]).then(plain));
     return;
   }
   e.respondWith(cached().then(r=>r||fetch(req).then(res=>save(req,res))));
